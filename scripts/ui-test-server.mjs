@@ -20,7 +20,26 @@ const snapshot = {
     { key: "git-demo::delta-npm", sourceId: "git-demo", marketName: "demo-market", marketDisplay: "演示市场", name: "delta-npm", displayName: "Delta (npm)", description: "", version: null, author: null, homepage: null, category: null, tags: [], sourceKind: "unsupported", installable: false, blockedReason: "暂不支持的插件源类型：npm", installedVersion: null, installedFrom: null },
   ],
   installed: [
-    { name: "beta-skill", version: "0.8.0", enabled: true, status: "ok", installedAt: now(), installPath: "C:/Users/demo/.qoder-cn/plugins/cache/local/beta-skill/0.8.0", sourceId: "git-demo", marketName: "demo-market" },
+    { name: "beta-skill", version: "0.9.1", enabled: true, status: "ok", installedAt: now(), installPath: "C:/Users/demo/.qoder-cn/plugins/cache/local/beta-skill/0.9.1", sourceId: "git-demo", marketName: "demo-market",
+      icon: "data:image/svg+xml;base64," + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#2f5443"/><text x="24" y="31" font-size="22" fill="#fff" text-anchor="middle" font-family="sans-serif">B</text></svg>').toString("base64"),
+      capabilities: {
+        agents: [
+          { name: "beta-scout-agent", description: "区域客户探索子代理：按行业、地区检索并结构化潜在买家线索，输出分级客户清单。" },
+          { name: "beta-report-agent", description: "客户背景调查子代理：核实公司资质、经营状态与市场口碑，生成结构化报告。" },
+        ],
+        skills: [
+          { name: "beta-search", description: "按行业与目标市场检索潜在海外客户，构建去重并分级的买家线索列表。" },
+          { name: "beta-report", description: "为潜在客户生成单客户报告，核验公司资质与风险。" },
+          { name: "beta-send", description: "发送开发信并管理跟进序列。" },
+        ],
+        commands: [
+          { name: "beta-flush", description: "CRM 客户同步快捷命令：筛选、导出并回写 CRM。" },
+          { name: "beta-version", description: "查看当前插件版本。" },
+        ],
+        connectors: [
+          { name: "beta-mcp-server", kind: "http", description: "Beta 工作台后端：数据入库、邮件收发与记忆存储。" },
+        ],
+      } },
   ],
   environment: { gitVersion: "git version 2.43.0", configDir: "C:\\Users\\demo\\.qoder-cn", configDirExists: true, configReason: "default", dataDir: "C:\\Users\\demo\\.qoder-plugin-market", settingsParseError: null, registrationError: null },
 }
@@ -33,6 +52,7 @@ const harness = `<!doctype html>
 <script>
 window.__log = []
 const snapshot = ${JSON.stringify(snapshot)}
+const noreplay = new URLSearchParams(location.search).has("noreplay")
 let theme = "light"
 const iframe = document.querySelector("#app")
 function reply(id, result) { iframe.contentWindow.postMessage({ jsonrpc: "2.0", id, result }, "*") }
@@ -44,7 +64,7 @@ window.addEventListener("message", event => {
   if (!m || m.jsonrpc !== "2.0") return
   if (m.method === "ui/initialize") {
     reply(m.id, { protocolVersion: "2026-01-26", hostCapabilities: { serverTools: {} }, hostContext: { theme, displayMode: "fullscreen" } })
-    setTimeout(() => notify("ui/notifications/tool-result", { content: [], structuredContent: snapshot }), 30)
+    if (!noreplay) setTimeout(() => notify("ui/notifications/tool-result", { content: [], structuredContent: snapshot }), 30)
   } else if (m.method === "ui/notifications/initialized") {
     window.__log.push("initialized")
   } else if (m.method === "tools/call") {
@@ -65,6 +85,12 @@ window.addEventListener("message", event => {
       const target = snapshot.installed.find(x => x.name === m.params.arguments.pluginName)
       if (target) target.enabled = Boolean(m.params.arguments.enabled)
       reply(m.id, { content: [{ type: "text", text: "ok" }], structuredContent: snapshot })
+    } else if (m.params.name === "market_refresh") {
+      const source = snapshot.sources.find(x => x.id === m.params.arguments?.sourceId)
+      setTimeout(() => {
+        if (source) source.lastRefreshed = new Date().toISOString()
+        reply(m.id, { content: [{ type: "text", text: "ok" }], structuredContent: snapshot })
+      }, 2500)
     } else {
       reply(m.id, { content: [{ type: "text", text: "ok" }], structuredContent: snapshot })
     }
@@ -74,9 +100,10 @@ window.addEventListener("message", event => {
 
 const port = Number(process.env.UI_TEST_PORT || 8734)
 const server = createServer((req, res) => {
-  if (req.url === "/app.html") {
+  const { pathname } = new URL(req.url, "http://127.0.0.1")
+  if (pathname === "/app.html") {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(builtHtml)
-  } else if (req.url === "/" || req.url === "/harness.html") {
+  } else if (pathname === "/" || pathname === "/harness.html") {
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(harness)
   } else {
     res.writeHead(404).end("not found")

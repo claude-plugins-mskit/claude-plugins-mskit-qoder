@@ -11,6 +11,7 @@ const base = await mkdtemp(path.join(tmpdir(), "plugin-market-smoke-"))
 const dataDir = path.join(base, "data")
 const configDir = path.join(base, "config")
 const marketDir = path.join(base, "demo-market")
+const demoIconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4" fill="#2f5443"/></svg>'
 
 let step = 0
 const pass = message => console.log(`  ✔ ${++step}. ${message}`)
@@ -36,6 +37,18 @@ async function setupFixtures() {
     version: "1.0.0",
     description: "Qoder 原生插件",
     author: { name: "Demo" },
+    icon: "./assets/icon.svg",
+  }, null, 2))
+  await mkdir(path.join(marketDir, "plugins", "demo-qoder", "assets"), { recursive: true })
+  await writeFile(path.join(marketDir, "plugins", "demo-qoder", "assets", "icon.svg"), demoIconSvg)
+  await mkdir(path.join(marketDir, "plugins", "demo-qoder", "agents"), { recursive: true })
+  await writeFile(path.join(marketDir, "plugins", "demo-qoder", "agents", "demo-agent.md"), "---\nname: demo-agent\ndescription: 演示子代理\nmaxTurns: 10\nskills:\n  - demo-skill\n---\n\n正文\n")
+  await mkdir(path.join(marketDir, "plugins", "demo-qoder", "skills", "demo-skill"), { recursive: true })
+  await writeFile(path.join(marketDir, "plugins", "demo-qoder", "skills", "demo-skill", "SKILL.md"), "---\nname: demo-skill\ndescription: 演示技能\nuser-invocable: true\n---\n\n正文\n")
+  await mkdir(path.join(marketDir, "plugins", "demo-qoder", "commands"), { recursive: true })
+  await writeFile(path.join(marketDir, "plugins", "demo-qoder", "commands", "demo-command.md"), "---\nname: demo-command\ndescription: |\n  演示命令描述\n---\n\n正文\n")
+  await writeFile(path.join(marketDir, "plugins", "demo-qoder", ".mcp.json"), JSON.stringify({
+    mcpServers: { "demo-server": { type: "http", url: "http://localhost/mcp", description: "演示后端" } },
   }, null, 2))
 
   await mkdir(path.join(marketDir, "plugins", "demo-claude", ".claude-plugin"), { recursive: true })
@@ -186,7 +199,15 @@ try {
     install = await toolCall(call, "plugin_install", { sourceId, pluginName: "demo-qoder" })
     assert.ok(!install.isError, install.content?.[0]?.text)
     assert.ok(existsSync(path.join(configDir, "plugins", "cache", "local", "demo-qoder", "1.0.0", ".qoder-plugin", "plugin.json")))
-    pass("Qoder 原生插件安装成功")
+    const capsItem = install.structuredContent.installed.find(item => item.name === "demo-qoder")
+    assert.deepEqual(capsItem.capabilities, {
+      agents: [{ name: "demo-agent", description: "演示子代理" }],
+      skills: [{ name: "demo-skill", description: "演示技能" }],
+      commands: [{ name: "demo-command", description: "演示命令描述" }],
+      connectors: [{ name: "demo-server", kind: "http", description: "演示后端" }],
+    })
+    assert.equal(capsItem.icon, "data:image/svg+xml;base64," + Buffer.from(demoIconSvg).toString("base64"))
+    pass("Qoder 原生插件安装成功，能力清单（子代理 / 技能 / 连接器 / 图标）随快照输出")
 
     let toggle = await toolCall(call, "plugin_set_enabled", { pluginName: "demo-qoder", enabled: false })
     assert.ok(!toggle.isError, toggle.content?.[0]?.text)

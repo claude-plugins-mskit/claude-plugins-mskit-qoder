@@ -169,6 +169,16 @@ function letterOf(value) {
   return esc(String(value || "?").trim().slice(0, 1).toUpperCase())
 }
 
+function piconHtml(icon, name, cls = "") {
+  if (icon) return `<span class="picon${cls}" aria-hidden="true"><img src="${esc(icon)}" alt=""></span>`
+  return `<span class="picon${cls}" aria-hidden="true">${letterOf(name)}</span>`
+}
+
+function installedIcon(name) {
+  const item = (snapshot?.installed || []).find(entry => entry.name === name)
+  return item?.icon || null
+}
+
 function toggleSwitch(item) {
   const name = item.name
   const turning = !item.enabled
@@ -184,7 +194,7 @@ function pluginCard(plugin) {
   const foot = blocked || tags || author ? `<div class="pfoot">${blocked}${tags}${author}</div>` : ""
   return `
   <article class="pcard" role="button" tabindex="0" data-act="open" data-source="${esc(plugin.sourceId)}" data-plugin="${esc(plugin.name)}" aria-label="打开 ${esc(plugin.displayName || plugin.name)}">
-    <span class="picon" aria-hidden="true">${letterOf(plugin.displayName || plugin.name)}</span>
+    ${piconHtml(installedIcon(plugin.name), plugin.displayName || plugin.name)}
     <div class="pbody">
       <div class="ptitle"><h3>${esc(plugin.displayName || plugin.name)}</h3>${ver}</div>
       <p class="desc">${esc(plugin.description || "暂无描述")}</p>
@@ -269,7 +279,7 @@ function installedCard(item) {
     : ""
   return `
   <article class="pcard"${openAttrs}>
-    <span class="picon" aria-hidden="true">${letterOf(name)}</span>
+    ${piconHtml(item.icon, name)}
     <div class="pbody">
       <div class="ptitle"><h3>${esc(name)}</h3><span class="ver">v${esc(item.version || "—")}</span></div>
       <div class="pfoot">${statusBadge}${updateBadge}${market}<span class="by">安装于 ${esc(timeText(item.installedAt))}</span></div>
@@ -327,7 +337,7 @@ function detailInstallControl(plugin) {
   const state = installState(plugin)
   const data = `data-act="install" data-source="${esc(plugin.sourceId)}" data-plugin="${esc(plugin.name)}"`
   if (state.kind === "busy") return `<button disabled>安装中…</button>`
-  if (state.kind === "current") return `<button class="primary quiet" ${data} title="重新写入并启用当前版本">重新安装</button>`
+  if (state.kind === "current") return `<button class="primary quiet" ${data} title="重新写入并启用当前版本">Update</button>`
   if (state.kind === "update") {
     const label = plugin.installedFrom === "other" ? "覆盖安装" : "更新到最新版"
     const title = plugin.installedFrom === "other" ? "当前已由其他市场安装，点击覆盖" : "将安装市场中的最新版本"
@@ -363,7 +373,18 @@ function renderDetail() {
   if (version) subParts.push(`v${esc(version)}`)
   if (plugin?.category) subParts.push(esc(plugin.category))
   if (plugin?.author) subParts.push(`by ${esc(plugin.author)}`)
-  const tab = detail.tab === "install" ? "install" : "overview"
+  const capSource = installed?.capabilities || null
+  const capTabs = capSource
+    ? [
+        { key: "agents", label: "子代理", rows: capSource.agents || [] },
+        { key: "commands", label: "命令", rows: capSource.commands || [] },
+        { key: "skills", label: "技能", rows: capSource.skills || [] },
+        { key: "connectors", label: "连接器", rows: capSource.connectors || [] },
+      ].filter(item => item.rows.length > 0)
+    : []
+  const tab = detail.tab === "install" || capTabs.some(item => item.key === detail.tab) ? detail.tab : "overview"
+
+  const capRowHtml = row => `<div class="cap-row"><span class="cap-name">${esc(row.name)}</span>${row.kind ? `<span class="cap-tag">${esc(row.kind)}</span>` : ""}${row.description ? `<p class="cap-desc">${esc(row.description)}</p>` : ""}</div>`
 
   let mainBody
   if (tab === "overview") {
@@ -375,7 +396,7 @@ function renderDetail() {
         ${tags ? `<div class="tags-row">${tags}</div>` : ""}
         ${plugin?.homepage ? `<p class="dnote">主页：<span class="mono">${esc(plugin.homepage)}</span></p>` : ""}
       </div>`
-  } else {
+  } else if (tab === "install") {
     const uninstallKey = `uninstall:${detail.name}`
     const uninstallBusy = isBusy(uninstallKey)
     if (installed) {
@@ -403,12 +424,15 @@ function renderDetail() {
           <p class="dnote">点击右上角“安装”会把插件写入 Qoder 本地插件缓存并启用；如未生效，请在扩展视图中重新加载或重启 Qoder。</p>
         </div>`
     }
+  } else {
+    const capTab = capTabs.find(item => item.key === tab)
+    mainBody = `<div><div class="cap-list">${capTab.rows.map(capRowHtml).join("")}</div></div>`
   }
 
   els.detailView.innerHTML = `
   <button class="back" data-act="back">← 插件列表</button>
   <header class="dhead">
-    <span class="picon lg" aria-hidden="true">${letterOf(name)}</span>
+    ${piconHtml(installed?.icon, name, " lg")}
     <div class="dhead-main">
       <div class="dtitle"><h1>${esc(name)}</h1>${badges.join("")}</div>
       <p class="sub">${subParts.join(" · ")}</p>
@@ -418,6 +442,7 @@ function renderDetail() {
   <nav class="dtabs" role="tablist" aria-label="插件详情视图">
     <button role="tab" data-act="detailtab" data-tab="overview" class="${tab === "overview" ? "active" : ""}">概览</button>
     <button role="tab" data-act="detailtab" data-tab="install" class="${tab === "install" ? "active" : ""}">安装与来源</button>
+    ${capTabs.map(item => `<button role="tab" data-act="detailtab" data-tab="${item.key}" class="${tab === item.key ? "active" : ""}">${item.label} · ${item.rows.length}</button>`).join("")}
   </nav>
   <div class="dbody">
     ${mainBody}
@@ -428,6 +453,7 @@ function renderDetail() {
 function manageRow(source) {
   const refreshKey = `refresh:${source.id}`
   const removeKey = `remove:${source.id}`
+  const refreshBusy = isBusy(refreshKey) || isBusy("refreshall")
   const menuOpen = modal?.menu === source.id
   return `
   <div class="ms-row">
@@ -439,10 +465,10 @@ function manageRow(source) {
       ${source.lastError && source.status !== "error" ? `<p class="err-text">最近一次刷新失败：${esc(source.lastError)}</p>` : ""}
     </div>
     <div class="ms-menu-wrap">
-      <button class="icon" data-act="msmenu" data-source="${esc(source.id)}" title="市场操作" aria-label="市场操作">…</button>
+      <button class="icon" data-act="msmenu" data-source="${esc(source.id)}" title="${refreshBusy ? "正在刷新市场源…" : "市场操作"}" aria-label="市场操作" ${refreshBusy ? "disabled" : ""}>${refreshBusy ? `<span class="spinner" aria-hidden="true"></span>` : "…"}</button>
       ${menuOpen ? `<div class="menu">
-        <button data-act="refresh" data-source="${esc(source.id)}" ${isBusy(refreshKey) ? "disabled" : ""}>${isBusy(refreshKey) ? "刷新中…" : "刷新"}</button>
-        <button class="danger" data-act="remove" data-source="${esc(source.id)}" ${isBusy(removeKey) ? "disabled" : ""}>${confirmActive(removeKey) ? "确认移除？" : "移除"}</button>
+        <button data-act="refresh" data-source="${esc(source.id)}" ${refreshBusy ? "disabled" : ""}>${refreshBusy ? "刷新中…" : "刷新"}</button>
+        <button class="danger" data-act="remove" data-source="${esc(source.id)}" ${refreshBusy || isBusy(removeKey) ? "disabled" : ""}>${confirmActive(removeKey) ? "确认移除？" : "移除"}</button>
       </div>` : ""}
     </div>
   </div>`
@@ -508,24 +534,47 @@ function renderModal() {
   }
 }
 
+function showErrorPanel(error) {
+  if (closed) return
+  const message = error?.message || String(error || "未知错误")
+  setStatus(`页面渲染出错：${message}`, true)
+  els.detailView.hidden = true
+  els.listView.hidden = false
+  els.viewInstalled.hidden = true
+  els.viewAll.hidden = false
+  els.viewAll.innerHTML = `<div class="empty"><strong>页面加载出错</strong>${esc(message)}<br><button class="primary quiet" data-act="reload">重新加载数据</button></div>`
+}
+
 function render() {
-  if (!snapshot) return
-  els.countInstalled.textContent = String((snapshot.installed || []).length)
-  const showingDetail = Boolean(detail)
-  els.listView.hidden = showingDetail
-  els.detailView.hidden = !showingDetail
-  document.querySelectorAll("nav.tabs button").forEach(button => {
-    button.classList.toggle("active", !showingDetail && button.dataset.tab === view)
-  })
-  els.viewAll.hidden = view !== "all"
-  els.viewInstalled.hidden = view !== "installed"
-  if (showingDetail) renderDetail()
-  else if (view === "all") renderAll()
-  else renderInstalled()
-  els.refreshAll.disabled = closed || !ready || isBusy("refreshall") || !snapshot.sources.length
-  els.addMenu.hidden = !addMenuOpen
-  els.addBtn.setAttribute("aria-expanded", String(addMenuOpen))
-  renderModal()
+  if (!snapshot) {
+    if (closed) return
+    els.listView.hidden = false
+    els.detailView.hidden = true
+    els.viewInstalled.hidden = true
+    els.viewAll.hidden = false
+    els.viewAll.innerHTML = `<div class="empty"><strong>正在读取市场数据…</strong>若长时间没有响应，请关闭窗口后重新打开 MsKit。</div>`
+    return
+  }
+  try {
+    els.countInstalled.textContent = String((snapshot.installed || []).length)
+    const showingDetail = Boolean(detail)
+    els.listView.hidden = showingDetail
+    els.detailView.hidden = !showingDetail
+    document.querySelectorAll("nav.tabs button").forEach(button => {
+      button.classList.toggle("active", !showingDetail && button.dataset.tab === view)
+    })
+    els.viewAll.hidden = view !== "all"
+    els.viewInstalled.hidden = view !== "installed"
+    if (showingDetail) renderDetail()
+    else if (view === "all") renderAll()
+    else renderInstalled()
+    els.refreshAll.disabled = closed || !ready || isBusy("refreshall") || !snapshot.sources.length
+    els.addMenu.hidden = !addMenuOpen
+    els.addBtn.setAttribute("aria-expanded", String(addMenuOpen))
+    renderModal()
+  } catch (error) {
+    showErrorPanel(error)
+  }
 }
 
 async function act(key, toolName, args, options = {}) {
@@ -546,6 +595,20 @@ async function act(key, toolName, args, options = {}) {
   } finally {
     busy.delete(key)
     render()
+  }
+}
+
+async function loadSnapshot(retries = 0) {
+  try {
+    const result = await request("tools/call", { name: "market_list", arguments: {} })
+    if (closed) return
+    applySnapshot(result?.structuredContent)
+    render()
+    setStatus("已同步市场数据")
+  } catch (error) {
+    if (closed) return
+    if (retries > 0) setTimeout(() => { if (!closed && !snapshot) void loadSnapshot(retries - 1) }, 1200)
+    else setStatus(error.message, true)
   }
 }
 
@@ -649,6 +712,7 @@ const actions = {
   },
   refresh(button) {
     const id = button.dataset.source
+    if (modal?.type === "manage") modal.menu = null
     void act(`refresh:${id}`, "market_refresh", { sourceId: id }, {
       timeout: 300000,
       progress: "正在刷新市场源…",
@@ -661,6 +725,10 @@ const actions = {
       progress: "正在刷新全部市场源…",
       success: "全部市场源已刷新。",
     })
+  },
+  reload() {
+    setStatus("正在重新读取市场数据…")
+    void loadSnapshot(0)
   },
 }
 
@@ -775,6 +843,8 @@ function dispose() {
 
 window.addEventListener("message", receive)
 window.addEventListener("pagehide", dispose)
+window.addEventListener("error", event => showErrorPanel(event.error || event.message))
+window.addEventListener("unhandledrejection", event => showErrorPanel(event.reason))
 
 if (window.parent === window) {
   setStatus("请在 Qoder 中打开该插件；直接打开 HTML 无法连接宿主。", true)
@@ -791,6 +861,9 @@ if (window.parent === window) {
     send({ method: "ui/notifications/initialized", params: {} })
     render()
     setStatus(ready ? "已连接 MsKit，正在读取数据…" : "当前宿主不支持工具调用，页面为只读")
+    if (ready) {
+      setTimeout(() => { if (!closed && !snapshot) void loadSnapshot(1) }, 1200)
+    }
   }).catch(error => {
     if (!closed) setStatus(error.message, true)
   })

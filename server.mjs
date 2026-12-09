@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir, rm, cp, rename, stat } from "node:fs/promises"
+import { readFile, writeFile, mkdir, rm, cp, rename, stat, readdir } from "node:fs/promises"
 import { existsSync } from "node:fs"
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
@@ -369,6 +369,119 @@ async function setPluginEnabled(configDir, id, enabled) {
   return { warning: null }
 }
 
+// ---- capabilities ----
+function parseFrontmatter(text) {
+  if (!text.startsWith("---")) return {}
+  const end = text.indexOf("\n---", 3)
+  if (end === -1) return {}
+  const meta = {}
+  let blockKey = null
+  for (const line of text.slice(3, end).split(/\r?\n/)) {
+    if (blockKey) {
+      if (/^\s+\S/.test(line)) {
+        meta[blockKey] += (meta[blockKey] ? " " : "") + line.trim()
+        continue
+      }
+      blockKey = null
+    }
+    const match = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line)
+    if (!match) continue
+    let value = match[2].trim()
+    if (value === "|" || value === ">") {
+      blockKey = match[1]
+      meta[blockKey] = ""
+      continue
+    }
+    if (/^(["']).*\1$/.test(value)) value = value.slice(1, -1)
+    if (value) meta[match[1]] = value
+  }
+  for (const [key, value] of Object.entries(meta)) {
+    if (value === "") delete meta[key]
+  }
+  return meta
+}
+
+async function scanCapabilities(installPath) {
+  const caps = { agents: [], skills: [], commands: [], connectors: [] }
+  const readText = file => readFile(file, "utf8").catch(() => null)
+  const listDir = dir => readdir(dir, { withFileTypes: true }).catch(() => null)
+
+  const agentsDir = await listDir(path.join(installPath, "agents"))
+  for (const entry of agentsDir || []) {
+    if (!entry.isFile() || !entry.name.endsWith(".md")) continue
+    const raw = await readText(path.join(installPath, "agents", entry.name))
+    const meta = raw ? parseFrontmatter(raw) : {}
+    caps.agents.push({ name: meta.name || entry.name.replace(/\.md$/, ""), description: meta.description || null })
+  }
+
+  const skillsDir = await listDir(path.join(installPath, "skills"))
+  for (const entry of skillsDir || []) {
+    if (!entry.isDirectory()) continue
+    const raw = await readText(path.join(installPath, "skills", entry.name, "SKILL.md"))
+    if (!raw) continue
+    const meta = parseFrontmatter(raw)
+    caps.skills.push({ name: meta.name || entry.name, description: meta.description || null })
+  }
+
+  const commandsDir = await listDir(path.join(installPath, "commands"))
+  for (const entry of commandsDir || []) {
+    if (!entry.isFile() || !entry.name.endsWith(".md")) continue
+    const raw = await readText(path.join(installPath, "commands", entry.name))
+    const meta = raw ? parseFrontmatter(raw) : {}
+    caps.commands.push({ name: meta.name || entry.name.replace(/\.md$/, ""), description: meta.description || null })
+  }
+
+  const mcpRaw = await readText(path.join(installPath, ".mcp.json"))
+  if (mcpRaw) {
+    try {
+      const doc = JSON.parse(mcpRaw)
+      for (const [name, cfg] of Object.entries(doc.mcpServers || {})) {
+        const kind = cfg && typeof cfg === "object" ? (cfg.url ? "http" : cfg.command ? "stdio" : "other") : "other"
+        const description = cfg && typeof cfg === "object" && typeof cfg.description === "string" ? cfg.description : null
+        caps.connectors.push({ name, kind, description })
+      }
+    } catch {}
+  }
+
+  caps.agents.sort((a, b) => a.name.localeCompare(b.name))
+  caps.skills.sort((a, b) => a.name.localeCompare(b.name))
+  caps.commands.sort((a, b) => a.name.localeCompare(b.name))
+  caps.connectors.sort((a, b) => a.name.localeCompare(b.name))
+  return caps
+}
+
+const ICON_MIME = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".ico": "image/x-icon",
+}
+
+async function readPluginIcon(installPath) {
+  for (const rel of [".qoder-plugin/plugin.json", ".claude-plugin/plugin.json"]) {
+    const raw = await readFile(path.join(installPath, rel), "utf8").catch(() => null)
+    if (!raw) continue
+    let doc
+    try { doc = JSON.parse(raw) } catch { continue }
+    const icon = typeof doc.icon === "string" ? doc.icon.trim() : ""
+    if (!icon) continue
+    if (/^data:image\//i.test(icon)) return icon
+    if (/^https?:\/\//i.test(icon)) return icon
+    const file = path.resolve(installPath, icon)
+    const relPath = path.relative(installPath, file)
+    if (!relPath || relPath.startsWith("..") || path.isAbsolute(relPath)) continue
+    const mime = ICON_MIME[path.extname(file).toLowerCase()]
+    if (!mime) continue
+    const buf = await readFile(file).catch(() => null)
+    if (!buf || buf.length > 512 * 1024) continue
+    return `data:${mime};base64,${buf.toString("base64")}`
+  }
+  return null
+}
+
 // ---- snapshot ----
 async function buildSnapshot() {
   const state = await loadState()
@@ -493,6 +606,8 @@ async function buildSnapshot() {
     const dirOk = typeof rec.installPath === "string" && existsSync(rec.installPath)
     const status = registered && dirOk ? "ok" : registered ? "missing-files" : dirOk ? "missing-registration" : "missing"
     const source = state.sources.find(item => item.id === rec.sourceId)
+    const capabilities = status === "ok" && typeof rec.installPath === "string" ? await scanCapabilities(rec.installPath) : null
+    const icon = status === "ok" && typeof rec.installPath === "string" ? await readPluginIcon(rec.installPath) : null
     installed.push({
       name,
       version: rec.version || null,
@@ -502,6 +617,8 @@ async function buildSnapshot() {
       installPath: rec.installPath || null,
       sourceId: rec.sourceId || null,
       marketName: source?.marketName || null,
+      icon,
+      capabilities,
     })
   }
   installed.sort((a, b) => a.name.localeCompare(b.name))

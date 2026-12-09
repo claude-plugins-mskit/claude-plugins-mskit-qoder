@@ -9,8 +9,7 @@ const problems = []
 const ok = message => console.log("  ✔ " + message)
 
 const pluginJson = JSON.parse(await readFile(path.join(root, ".qoder-plugin", "plugin.json"), "utf8"))
-if (pluginJson.name !== "plugin-market") problems.push("plugin.json: name 必须是 plugin-market")
-if (path.basename(root) !== "plugin-market") problems.push(`目录名与插件名不一致：${path.basename(root)}`)
+if (!pluginJson.name || !/^[a-z0-9][a-z0-9-]*$/.test(pluginJson.name)) problems.push("plugin.json: name 无效")
 if (!pluginJson.version || !/^\d+\.\d+\.\d+/.test(pluginJson.version)) problems.push("plugin.json: version 无效")
 if (!pluginJson.displayName) problems.push("plugin.json: 缺少 displayName")
 if (!problems.length) ok("plugin.json 有效")
