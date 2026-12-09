@@ -31,7 +31,6 @@ let confirmTimer = null
 const plusIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
 const checkIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
 const warnIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 7v6.5"/><path d="M12 17v.01"/></svg>'
-const refreshIcon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>'
 
 const send = message => window.parent.postMessage({ jsonrpc: "2.0", ...message }, "*")
 
@@ -206,14 +205,11 @@ function pluginCard(plugin) {
 
 function marketSection(source, items) {
   const kindLabel = source.kind === "git" ? "Git" : "本地"
-  const refreshBusy = isBusy(`refresh:${source.id}`) || isBusy("refreshall")
   return `
   <section class="section">
     <div class="section-head">
       <h2>${esc(source.displayName || source.location)}</h2>
       <span class="section-meta">${kindLabel} · ${items.length} 个插件</span>
-      <span class="grow"></span>
-      <button class="icon" data-act="refresh" data-source="${esc(source.id)}" title="刷新该市场源" aria-label="刷新 ${esc(source.displayName || source.location)}" ${refreshBusy ? "disabled" : ""}>${refreshIcon}</button>
     </div>
     <div class="cards">${items.map(pluginCard).join("")}</div>
   </section>`
