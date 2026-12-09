@@ -1,0 +1,8 @@
+{
+  "name": "plugin-market",
+  "displayName": "MsKit",
+  "version": "0.3.4",
+  "description": "第三方插件市场：从 Git 仓库或本地目录拉取市场清单（兼容 Claude Code 市场规范），浏览并安装 Qoder 插件。",
+  "author": { "name": "mskit" },
+  "keywords": ["qoder-plugin", "marketplace", "plugin-market", "sidebar-app"]
+}

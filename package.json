@@ -1,0 +1,12 @@
+{
+  "name": "plugin-market",
+  "version": "0.3.4",
+  "private": true,
+  "type": "module",
+  "description": "Qoder 侧边栏插件市场 MCP App",
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node scripts/check.mjs",
+    "smoke": "node scripts/smoke.mjs"
+  }
+}
