@@ -35,7 +35,7 @@ const warnIcon = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" st
 const send = message => window.parent.postMessage({ jsonrpc: "2.0", ...message }, "*")
 
 function request(method, params, timeoutMs = 60000) {
-  if (closed || pending.size >= 8) return Promise.reject(new Error("页面不可用，请重新打开 MsKit"))
+  if (closed || pending.size >= 8) return Promise.reject(new Error("页面不可用，请重新打开 QoderKit"))
   const id = `market-${++sequence}`
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -48,7 +48,7 @@ function request(method, params, timeoutMs = 60000) {
     } catch {
       clearTimeout(timer)
       pending.delete(id)
-      reject(new Error("无法连接宿主，请重新打开 MsKit"))
+      reject(new Error("无法连接宿主，请重新打开 QoderKit"))
     }
   })
 }
@@ -548,7 +548,7 @@ function render() {
     els.detailView.hidden = true
     els.viewInstalled.hidden = true
     els.viewAll.hidden = false
-    els.viewAll.innerHTML = `<div class="empty"><strong>正在读取市场数据…</strong>若长时间没有响应，请关闭窗口后重新打开 MsKit。</div>`
+    els.viewAll.innerHTML = `<div class="empty"><strong>正在读取市场数据…</strong>若长时间没有响应，请关闭窗口后重新打开 QoderKit。</div>`
     return
   }
   try {
@@ -847,7 +847,7 @@ if (window.parent === window) {
 } else {
   request("ui/initialize", {
     protocolVersion: "2026-01-26",
-    appInfo: { name: "plugin-market", version: "0.3.4" },
+    appInfo: { name: "plugin-market", version: "0.3.7" },
     appCapabilities: { availableDisplayModes: ["fullscreen"] },
   }, 15000).then(result => {
     if (closed) return
@@ -856,7 +856,7 @@ if (window.parent === window) {
     hostContext(result.hostContext ?? {})
     send({ method: "ui/notifications/initialized", params: {} })
     render()
-    setStatus(ready ? "已连接 MsKit，正在读取数据…" : "当前宿主不支持工具调用，页面为只读")
+    setStatus(ready ? "已连接 QoderKit，正在读取数据…" : "当前宿主不支持工具调用，页面为只读")
     if (ready) {
       setTimeout(() => { if (!closed && !snapshot) void loadSnapshot(1) }, 1200)
     }

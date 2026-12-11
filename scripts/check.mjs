@@ -15,8 +15,8 @@ if (!pluginJson.displayName) problems.push("plugin.json: 缺少 displayName")
 if (!problems.length) ok("plugin.json 有效")
 
 const mcp = JSON.parse(await readFile(path.join(root, ".mcp.json"), "utf8"))
-const server = mcp.mcpServers?.["plugin-market"]
-if (!server) problems.push(".mcp.json: 缺少 mcpServers.plugin-market")
+const server = mcp.mcpServers?.["mskit-mcp-qoderkit"]
+if (!server) problems.push(".mcp.json: 缺少 mcpServers.mskit-mcp-qoderkit")
 else {
   if (server.command !== "${QODER_NODE_RUNTIME}") problems.push(".mcp.json: command 应使用 ${QODER_NODE_RUNTIME}")
   if (!Array.isArray(server.args) || !server.args.includes("${QODER_PLUGIN_ROOT}/server.mjs")) problems.push(".mcp.json: args 应指向 ${QODER_PLUGIN_ROOT}/server.mjs")

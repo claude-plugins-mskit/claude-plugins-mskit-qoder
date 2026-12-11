@@ -128,7 +128,7 @@ try {
       capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } },
       clientInfo: { name: "smoke", version: "0.0.0" },
     })
-    assert.equal(init.result.serverInfo.name, "plugin-market")
+    assert.equal(init.result.serverInfo.name, "mskit-mcp-qoderkit")
     pass("initialize 握手成功")
 
     const list = await call("tools/list", {})
@@ -145,7 +145,7 @@ try {
     const resource = await call("resources/read", { uri: "ui://plugin-market/market.html" })
     const html = resource.result.contents[0]
     assert.equal(html.mimeType, "text/html;profile=mcp-app")
-    assert.ok(html.text.includes("MsKit"))
+    assert.ok(html.text.includes("QoderKit"))
     assert.equal(html._meta["qoder/ui"].preferredDisplayMode, "fullscreen")
     pass("UI 资源可读取")
 

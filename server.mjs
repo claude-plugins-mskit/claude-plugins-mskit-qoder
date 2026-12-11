@@ -641,7 +641,7 @@ async function buildSnapshot() {
 
 function summarize(snapshot) {
   const bad = snapshot.sources.filter(source => source.status === "error").length
-  return `MsKit：${snapshot.sources.length} 个市场源${bad ? `（${bad} 个异常）` : ""}，${snapshot.plugins.length} 个插件，${snapshot.installed.length} 个已安装。`
+  return `QoderKit：${snapshot.sources.length} 个市场源${bad ? `（${bad} 个异常）` : ""}，${snapshot.plugins.length} 个插件，${snapshot.installed.length} 个已安装。`
 }
 function snapshotResult(snapshot, text) {
   return { content: [{ type: "text", text: text || summarize(snapshot) }], structuredContent: snapshot }
@@ -995,8 +995,8 @@ const emptySchema = { type: "object", properties: {}, additionalProperties: fals
 const tools = [
   {
     name: "open_plugin_market",
-    title: "MsKit",
-    description: "打开 MsKit 插件市场侧边栏应用：从 Git 仓库或本地目录拉取市场清单（兼容 Claude Code 市场规范），浏览、安装和管理第三方插件。",
+    title: "QoderKit",
+    description: "打开 QoderKit 插件市场侧边栏应用：从 Git 仓库或本地目录拉取市场清单（兼容 Claude Code 市场规范），浏览、安装和管理第三方插件。",
     inputSchema: emptySchema,
     annotations: { readOnlyHint: true },
     _meta: { ui: { resourceUri: RESOURCE_URI }, "qoder/ui": { entrypoints: [{ type: "global" }] } },
@@ -1121,7 +1121,7 @@ async function handle(request) {
         return reply({ id, result: {
           protocolVersion: ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"].includes(params.protocolVersion) ? params.protocolVersion : "2025-11-25",
           capabilities: { tools: {}, resources: {} },
-          serverInfo: { name: "plugin-market", version: "0.1.0" },
+          serverInfo: { name: "mskit-mcp-qoderkit", version: "0.1.0" },
         } })
       }
       case "ping":
@@ -1129,7 +1129,7 @@ async function handle(request) {
       case "tools/list":
         return reply({ id, result: { tools: offersApps ? tools : tools.filter(tool => !tool._meta?.["qoder/ui"]) } })
       case "resources/list":
-        return reply({ id, result: { resources: [{ uri: RESOURCE_URI, name: "MsKit", mimeType: "text/html;profile=mcp-app" }] } })
+        return reply({ id, result: { resources: [{ uri: RESOURCE_URI, name: "QoderKit", mimeType: "text/html;profile=mcp-app" }] } })
       case "resources/read": {
         if (params.uri !== RESOURCE_URI) return fail(-32602, "Resource not found")
         return reply({ id, result: { contents: [{ uri: params.uri, mimeType: "text/html;profile=mcp-app", text: html,
